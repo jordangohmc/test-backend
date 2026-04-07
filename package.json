@@ -1,0 +1,8 @@
+{
+  "name": "spring-boot-project",
+  "version": "1.0.0",
+  "scripts": {
+    "deploy:live": "ssh -i ./key-pair-jordan.pem -p 221 ubuntu@18.136.127.46 \"cd /home/ubuntu/application && if [ -f 'ai_backend-1.0.jar' ]; then mv 'ai_backend-1.0.jar' 'ai_backend-1.0-'$(date +%Y%m%d_%H%M%S)'.jar'; echo '重命名成功'; fi\" && scp -i ./key-pair-jordan.pem -P 221 target/ai_backend-1.0.jar ubuntu@18.136.127.46:/home/ubuntu/application && echo '上传成功' && ssh -i ./key-pair-jordan.pem -p 221 ubuntu@18.136.127.46 \"sudo systemctl restart tf_ai && echo '重启成功'\"",
+    "deploy-local:live": "ssh -i ./key-pair-jordan.pem -p 20022 tfroot@18.136.127.46 \"cd /home/ubuntu/application && if [ -f 'ai_backend-1.0.jar' ]; then mv 'ai_backend-1.0.jar' 'ai_backend-1.0-'$(date +%Y%m%d_%H%M%S)'.jar'; echo '重命名成功'; fi\" && scp -i ./key-pair-jordan.pem -P 20022 target/ai_backend-1.0.jar tfroot@18.136.127.46:/home/ubuntu/application && echo '上传成功' && ssh -i ./key-pair-jordan.pem -p 20022 tfroot@18.136.127.46 \"sudo systemctl restart tf_ai && echo '重启成功'\""
+  }
+}

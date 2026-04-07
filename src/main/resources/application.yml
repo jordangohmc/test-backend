@@ -1,0 +1,78 @@
+localIp: localhost
+masterServerIp: localhost
+masterServerIpPort: 8081
+environment: dev
+server:
+  port: 8026
+  tomcat:
+    threads:
+      max: 2
+spring:
+  datasource:
+    url: jdbc:mysql://13.250.145.192:3306/top_fruits_system?serverTimezone=GMT%2B8&characterEncoding=utf-8&userSSL=false
+    username: admin
+    password: Wtd123456
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  cache:
+    type: redis
+    redis:
+      time-to-live: 3600000
+  data:
+    redis:
+      #      host: localhost
+      #      port: 6379
+      #      password: Wtd888888
+      lettuce.pool.max-active: 8
+      lettuce.pool.max-wait: -1ms
+  output:
+    ansi:
+      enabled: ALWAYS
+  main:
+    allow-bean-definition-overriding: true
+    banner-mode: off
+  servlet:
+    multipart:
+      max-request-size: 200MB
+      max-file-size: 500MB
+# 日志配置
+logging:
+  level:
+    root: INFO
+    org.springframework: INFO
+  file:
+    name: /home/ubuntu/application/log/ai-console.log
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    #    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+    log-impl: org.apache.ibatis.logging.nologging.NoLoggingImpl
+  global-config:
+    db-config:
+      id-type: ASSIGN_ID
+      logic-not-delete-value: 0
+      logic-delete-value: 1
+    banner: false
+  type-handlers-package: com.mcr.common.enums
+
+# Application Setting
+#appsConf:
+
+myapp:
+  serverIp: ${localIp}
+  allowIps: localhost:5005, localhost:5013
+
+# Server directory
+#MEDIA_PATH: /home/ubuntu/application/media/
+#TEMP_MEDIA_PATH: /home/ubuntu/application/temp/
+# Local directory
+MEDIA_PATH: C:\Users\MCR-PC\Desktop\topfruit\vue3-ts-Top-fruit\media\
+TEMP_MEDIA_PATH: C:\test\
+
+FRUIT_INPUT: C:\test\fruit\
+FRUIT_OUTPUT: C:\test\fruit-out\
+BUD_INPUT: C:\test\bud\
+BUD_OUTPUT: C:\test\bud-out\
+
+
+
