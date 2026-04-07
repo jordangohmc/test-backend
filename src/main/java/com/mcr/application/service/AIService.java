@@ -119,170 +119,56 @@ public class AIService {
         return true;
     }
 
-//    public Boolean processRunRecognition(RecognitionAnalysisBody body) {
-//        if (!environment.equals("live"))
-//            return processRunSimulateRecognition(body);
-//        boolean isBud = body.getRecognitionTypeUid() == RecognitionTypeEnum.BUD;
-//        String pythonProgram = isBud ? "run_ai_bud.sh" : "run_ai_durian.sh";
-//        String scriptPath = isBud ? "/home/ubuntu/run_ai_bud.sh" : "/home/ubuntu/run_ai_fruit.sh";
-//        String recognitionIdStr = body.getRecognitionId().toString();
-//        try {
-//            ProcessBuilder processBuilder = new ProcessBuilder(
-//                    "bash",
-//                    scriptPath,
-//                    recognitionIdStr,                       // 第1参数：识别 ID
-//                    String.valueOf(body.getGridColumns()),  // 第2参数：列数
-//                    String.valueOf(body.getGridRows())      // 第3参数：行数
-//            );
-//            // 合并标准输出和错误输出，方便查看日志
-//            processBuilder.redirectErrorStream(true);
-//            Process process = processBuilder.start();
-//            // 读取输出（合并后的）
-//            try (BufferedReader reader = new BufferedReader(
-//                    new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
-//                String line;
-//                while ((line = reader.readLine()) != null) {
-//                    log.info("<OUTPUT> [{}] {}", pythonProgram, line);
-//                }
-//            }
-//            // 等待进程结束，设置超时时间（例如2小时）
-//            boolean finished = process.waitFor(15, TimeUnit.MINUTES);
-//            if (!finished) {
-//                // 超时处理
-//                process.destroyForcibly();
-//                log.error("Python脚本 [{}] 执行超时，已强制终止", pythonProgram);
-//                return false;
-//            }
-//            int exitCode = process.exitValue();
-//            log.info("Python脚本 [{}] 退出码: {}", pythonProgram, exitCode);
-//            // 通常exitCode为0表示成功，非0表示有错误
-//
-//
-//            return exitCode == 0;
-//        } catch (IOException e) {
-//            log.error("启动Python脚本 [{}] 失败: {}", pythonProgram, e.getMessage());
-//            return false;
-//        } catch (InterruptedException e) {
-//            log.error("等待Python脚本 [{}] 执行时被中断: {}", pythonProgram, e.getMessage());
-//            Thread.currentThread().interrupt(); // 恢复中断状态
-//            return false;
-//        }
-//    }
-
-//    public Boolean processRunSimulateRecognition(RecognitionAnalysisBody body) {
-//        boolean isBud = body.getRecognitionTypeUid() == RecognitionTypeEnum.BUD;
-//        Path folderInput = Paths.get(isBud ? inBud : inFruit);
-//        try {
-//            // ** 处理 dev 模拟 生产了 _output.json**
-//            int index = 1;
-//            for (RecognitionAnalysisData file : body.getRecognitionAnalysisData()) {
-//                String originalFileName = Paths.get(new URL("http://" + masterServerIp + file.getFileUrl()).getPath()).getFileName().toString();
-//                Path outputImagePath = convertFileToPathWithIndex(originalFileName, false, isBud, index);
-//                Path outputJsonPath = convertFileToPathWithIndex(originalFileName, true, isBud, index);
-//                // **模拟 JSON 数据**
-//                AIOutputJson json = new AIOutputJson();
-//                json.setImageName(outputImagePath.getFileName().toString());
-//                json.setInstances(new ArrayList<>());
-//                json.setNumberOfInstances(50);
-//                try {
-//                    // **写入 JSON 文件**
-//                    ObjectMapper objectMapper = new ObjectMapper();
-//                    String mockJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(json);
-//                    Files.writeString(outputJsonPath, mockJson, StandardOpenOption.CREATE);
-//                    log.info("模拟生成 {} 成功", outputJsonPath);
-//                    // **模拟生成 _output 图片**
-//                    String baseName = FilenameUtils.getBaseName(originalFileName);
-//                    String extension = FilenameUtils.getExtension(originalFileName);
-//                    Path originalImagePath = folderInput.resolve(baseName + "_" + index + "." + extension);
-//                    if (Files.exists(originalImagePath)) {
-//                        Files.copy(originalImagePath, outputImagePath, StandardCopyOption.REPLACE_EXISTING);
-//                        log.info("模拟生成 _output 图片: {}", outputImagePath);
-//                    }
-//                } catch (IOException e) {
-//                    log.error("创建模拟数据失败：{}", e.getMessage());
-//                    throw new CommonException("创建模拟数据失败：" + e.getMessage());
-//                }
-//                index++;
-//            }
-//            this.pythonCallBackRec(body.getRecognitionId());
-//            return true;
-//        } catch (IOException e) {
-//            log.error("", e.getMessage());
-//            return false;
-//        }
-//    }
-
-
-    public RecognitionAnalysisResult getSuccessRecognitionAnalysisResult(Long recognitionId) {
-        // 1. 从Redis获取FRUIT和BUD的任务列表
-        List<RecognitionAnalysisBody> fruitList = RedisUtils.getCacheList(CacheNames.AI_TASK_POOL + RecognitionTypeEnum.FRUIT);
-        List<RecognitionAnalysisBody> budList = RedisUtils.getCacheList(CacheNames.AI_TASK_POOL + RecognitionTypeEnum.BUD);
-        // 2. 合并两个列表并转换为Map
-        Map<Long, RecognitionAnalysisBody> recognitionMap = Stream.concat(
-                        fruitList.stream(),
-                        budList.stream()
-                )
-                .collect(Collectors.toMap(
-                        RecognitionAnalysisBody::getRecognitionId,
-                        Function.identity(),
-                        (existing, replacement) -> existing // 如果key冲突，保留已存在的值
-                ));
-        // 3. 从Map中获取指定的recognitionId对应的数据
-        RecognitionAnalysisBody body = recognitionMap.get(recognitionId);
-        if (body == null)
-            throw new RuntimeException("未找到 recognitionId为" + recognitionId + "的任务数据");
-        Boolean isBud = body.getRecognitionTypeUid() == RecognitionTypeEnum.BUD;
-        log.info("Cache: {}", body);
-        List<MultipartFile> files = new ArrayList<>();
-        // Process output 目录下的文件
+    public Boolean processRunRecognition(RecognitionAnalysisBody body) {
+        if (!environment.equals("live"))
+            return processRunSimulateRecognition(body);
+        boolean isBud = body.getRecognitionTypeUid() == RecognitionTypeEnum.BUD;
+        String pythonProgram = isBud ? "run_ai_bud.sh" : "run_ai_durian.sh";
+        String scriptPath = isBud ? "/home/ubuntu/run_ai_bud.sh" : "/home/ubuntu/run_ai_fruit.sh";
+        String recognitionIdStr = body.getRecognitionId().toString();
         try {
-            int index = 1;
-            for (RecognitionAnalysisData file : body.getRecognitionAnalysisData()) {
-                String fileName = Paths.get(file.getFileUrl()).getFileName().toString();
-                Path outputImagePath = convertFileToPathWithIndex(fileName, false, isBud, index);
-                Path outputJsonPath = convertFileToPathWithIndex(fileName, true, isBud, index);
-                // 设置输出文件
-                if (Files.exists(outputImagePath)) {
-                    file.setResultFileName(outputImagePath.getFileName().toString());
-                    files.add(convertFileToMultipartFile(outputImagePath));
-                    // file.setResultFile(convertFileToMultipartFile(outputImagePath));
+            ProcessBuilder processBuilder = new ProcessBuilder(
+                    "bash",
+                    scriptPath,
+                    recognitionIdStr,                       // 第1参数：识别 ID
+                    String.valueOf(body.getGridColumns()),  // 第2参数：列数
+                    String.valueOf(body.getGridRows())      // 第3参数：行数
+            );
+            // 合并标准输出和错误输出，方便查看日志
+            processBuilder.redirectErrorStream(true);
+            Process process = processBuilder.start();
+            // 读取输出（合并后的）
+            try (BufferedReader reader = new BufferedReader(
+                    new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    log.info("<OUTPUT> [{}] {}", pythonProgram, line);
                 }
-                if (Files.exists(outputJsonPath)) {
-                    file.setResultJsonFileName(outputJsonPath.getFileName().toString());
-                    files.add(convertFileToMultipartFile(outputJsonPath));  // Assuming this method exists
-                    ObjectMapper objectMapper = new ObjectMapper();
-                    AIOutputJson json = objectMapper.readValue(outputJsonPath.toFile(), AIOutputJson.class);
-                    if (json != null && json.getNumberOfInstances() != null)
-                        file.setQty(json.getNumberOfInstances());
-                    // file.setResultJsonFile(convertFileToMultipartFile(outputJsonPath));
-                }
-                index++;
             }
-            Path folderOutput = Paths.get(isBud ? outBud : outFruit);
-            Path folderPreviewOriginalFile = folderOutput.resolve(recognitionId.toString() + "_ori_preview.jpg");
-            Path folderPreviewResultFile = folderOutput.resolve(recognitionId.toString() + "_res_preview.jpg");
+            // 等待进程结束，设置超时时间（例如2小时）
+            boolean finished = process.waitFor(15, TimeUnit.MINUTES);
+            if (!finished) {
+                // 超时处理
+                process.destroyForcibly();
+                log.error("Python脚本 [{}] 执行超时，已强制终止", pythonProgram);
+                return false;
+            }
+            int exitCode = process.exitValue();
+            log.info("Python脚本 [{}] 退出码: {}", pythonProgram, exitCode);
+            // 通常exitCode为0表示成功，非0表示有错误
 
-            MultipartFile previewOriginalFile;
-            MultipartFile previewResultFile;
-            if (Files.exists(folderPreviewOriginalFile)) {
-                log.info("预览源文件：{}", folderPreviewOriginalFile);
-                previewOriginalFile = convertFileToMultipartFile(folderPreviewOriginalFile);
-                files.add(previewOriginalFile);
-            }
-            if (Files.exists(folderPreviewResultFile)) {
-                log.info("预览输出文件：{}", folderPreviewResultFile);
-                previewResultFile = convertFileToMultipartFile(folderPreviewResultFile);
-                files.add(previewResultFile);
-            }
-            RecognitionAnalysisResult result = new RecognitionAnalysisResult();
-            result.setBody(body);
-            result.setFiles(files);
-            return result;
+
+            return exitCode == 0;
         } catch (IOException e) {
-            log.error("文件整合失败：{}", e.getMessage(), e);
-            throw new CommonException("文件整合失败：" + e.getMessage());
+            log.error("启动Python脚本 [{}] 失败: {}", pythonProgram, e.getMessage());
+            return false;
+        } catch (InterruptedException e) {
+            log.error("等待Python脚本 [{}] 执行时被中断: {}", pythonProgram, e.getMessage());
+            Thread.currentThread().interrupt(); // 恢复中断状态
+            return false;
         }
     }
+
 
     /* OLD */
     public void runRecognition(RecognitionAnalysisBody body) {
@@ -460,130 +346,7 @@ public class AIService {
         );
     }
 
-    /**
-     * Service Recognition
-     */
-    public RecognitionAnalysisResponse recognitionAnalysis(RecognitionAnalysisBody body, Boolean sourceFromCache) {
-        Boolean isBud = body.getRecognitionTypeUid() == RecognitionTypeEnum.BUD;
-        RecognitionAnalysisResponse result = new RecognitionAnalysisResponse();
-        result.setProcessing(false);
-        if (!sourceFromCache)
-            this.insertCacheDataRecognition(body);
-        // 判断是否AI正在被使用
-        if (this.isRunning(body.getRecognitionTypeUid())) {
-            log.info("AI 正在被使用, 先缓存数据：{}", body);
-            return result;
-        }
-        // 1. 验证文件数组是否为空
-        try {
-            // 1. 确保目录存在
-            Path folderInput = Paths.get(isBud ? inBud : inFruit);
-            // 2. 处理每个文件
-            for (RecognitionAnalysisData file : body.getRecognitionAnalysisData()) {
-                String ip = environment.equals("dev") ? ":5003" : "";
-                String fileUrl = "http://" + masterServerIp + ip + "/media/" + file.getFileUrl();
-                String fileName = Paths.get(new URL(fileUrl).getPath()).getFileName().toString();
-                Path targetPath = folderInput.resolve(fileName);
-                log.info("下载文件URL：{}", fileUrl);
-                // 下载并保存文件
-                try (InputStream in = new URL(fileUrl).openStream()) {
-                    Files.copy(in, targetPath, StandardCopyOption.REPLACE_EXISTING);
-                    log.info("文件 {} 下载成功，保存至：{}", fileName, targetPath);
-                } catch (IOException e) {
-                    log.error("recognitionAnalysis 下载文件 {} 失败: {}", fileUrl, e.getMessage());
-                    throw new CommonException("文件下载失败：" + e.getMessage());
-                }
-            }
-            this.setAIRun(body.getRecognitionTypeUid());
-            if (sourceFromCache) {
-                try {
-                    CommonIDBody reqBody = new CommonIDBody();
-                    reqBody.setId(body.getRecognitionId());
-                    restService.request(ApiReqEnum.REC_AI_START, body.getTnEmp(), reqBody);
-                } catch (Exception e) {
-                    log.error("ApiReqEnum.REC_AI_START 请求失败：{}", e.getMessage());
-                }
-            }
-            String pythonProgram = isBud ? "run_ai_bud.sh" : "run_ai_durian.sh";
-            if (environment.equals("live")) {
-                log.info("运行：{} RecognitionId:{}", pythonProgram, body.getRecognitionId());
-                this.runRecognition(body);
-            } else {
-                // ** 处理 dev 模拟 生产了 _output.json**
-                for (RecognitionAnalysisData file : body.getRecognitionAnalysisData()) {
-                    String originalFileName = Paths.get(new URL("http://" + masterServerIp + file.getFileUrl()).getPath()).getFileName().toString();
-                    Path outputImagePath = convertFileToPath(originalFileName, false, isBud);
-                    Path outputJsonPath = convertFileToPath(originalFileName, true, isBud);
-                    // **模拟 JSON 数据**
-                    AIOutputJson json = new AIOutputJson();
-                    json.setImageName(outputImagePath.getFileName().toString());
-                    json.setInstances(new ArrayList<>());
-                    json.setNumberOfInstances(50);
-                    try {
-                        // **写入 JSON 文件**
-                        ObjectMapper objectMapper = new ObjectMapper();
-                        String mockJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(json);
-                        Files.writeString(outputJsonPath, mockJson, StandardOpenOption.CREATE);
-                        log.info("模拟生成 {} 成功", outputJsonPath);
-                        // **模拟生成 _output 图片**
-                        Path originalImagePath = folderInput.resolve(originalFileName);
-                        if (Files.exists(originalImagePath)) {
-                            Files.copy(originalImagePath, outputImagePath, StandardCopyOption.REPLACE_EXISTING);
-                            log.info("模拟生成 _output 图片: {}", outputImagePath);
-                        }
-                    } catch (IOException e) {
-                        log.error("创建模拟数据失败：{}", e.getMessage());
-                        throw new CommonException("创建模拟数据失败：" + e.getMessage());
-                    }
-                }
-            }
-        } catch (IOException e) {
-            log.error("文件保存失败：{}", e.getMessage(), e);
-            throw new CommonException("文件保存失败：" + e.getMessage());
-        }
-        result.setProcessing(true);
-        return result;
-    }
 
-
-    public RecognitionAnalysisResult getRecognitionAnalysisResult(Long recognitionId) {
-        List<MultipartFile> files = new ArrayList<>();
-        RecognitionAnalysisBody body = this.getCacheDataRecognition(recognitionId);
-        if (body == null)
-            throw new CommonException("RecognitionAnalysisBody不存在");
-        Boolean isBud = body.getRecognitionTypeUid() == RecognitionTypeEnum.BUD;
-        log.info("Cache: {}", body);
-        // Process output 目录下的文件
-        try {
-            for (RecognitionAnalysisData file : body.getRecognitionAnalysisData()) {
-                String fileName = Paths.get(file.getFileUrl()).getFileName().toString();
-                Path outputImagePath = convertFileToPath(fileName, false, isBud);
-                Path outputJsonPath = convertFileToPath(fileName, true, isBud);
-                // 设置输出文件
-                if (Files.exists(outputImagePath)) {
-                    file.setResultFileName(outputImagePath.getFileName().toString());
-                    files.add(convertFileToMultipartFile(outputImagePath));
-                    // file.setResultFile(convertFileToMultipartFile(outputImagePath));
-                }
-                if (Files.exists(outputJsonPath)) {
-                    file.setResultJsonFileName(outputJsonPath.getFileName().toString());
-                    files.add(convertFileToMultipartFile(outputJsonPath));  // Assuming this method exists
-                    ObjectMapper objectMapper = new ObjectMapper();
-                    AIOutputJson json = objectMapper.readValue(outputJsonPath.toFile(), AIOutputJson.class);
-                    if (json != null && json.getNumberOfInstances() != null)
-                        file.setQty(json.getNumberOfInstances());
-                    // file.setResultJsonFile(convertFileToMultipartFile(outputJsonPath));
-                }
-            }
-            RecognitionAnalysisResult result = new RecognitionAnalysisResult();
-            result.setBody(body);
-            result.setFiles(files);
-            return result;
-        } catch (IOException e) {
-            log.error("文件整合失败：{}", e.getMessage(), e);
-            throw new CommonException("文件整合失败：" + e.getMessage());
-        }
-    }
 
     private void clearOutputFolder(Boolean isBud) {
         Path folderOutput = Paths.get(isBud ? outBud : outFruit);
